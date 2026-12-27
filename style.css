@@ -142,12 +142,10 @@ pre { white-space: pre-wrap; background: #f1ecf3; padding: 12px; border-radius: 
 }
 
 /* Farbverlauf wie im Header für alle Buttons */
-button, button.haupt, button.loeschen, .knopf, nav a, nav a.aktiv {
+button, button.haupt, button.loeschen, .knopf {
     background: linear-gradient(90deg, var(--blau), var(--pink), var(--orange), var(--gelb)) border-box;
     color: var(--dunkelviolett);
-    border: 2px solid transparent;
+    border: 2px solid var(--dunkelviolett);
     font-weight: 700;
 }
-/* Ausgewählte Tabelle bleibt erkennbar */
-nav a.aktiv { border-color: var(--dunkelviolett); }
-button:hover, .knopf:hover, nav a:hover { filter: brightness(1.1); }
+button:hover, .knopf:hover { filter: brightness(1.1); }
