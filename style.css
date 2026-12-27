@@ -149,3 +149,7 @@ button, button.haupt, button.loeschen, .knopf {
     font-weight: 700;
 }
 button:hover, .knopf:hover { filter: brightness(1.1); }
+
+td .aktionen { flex-direction: column; }
+td .aktionen .knopf,
+td .aktionen button { width: 100%; justify-content: center; text-align: center; }

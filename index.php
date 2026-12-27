@@ -3,9 +3,18 @@ require __DIR__ . '/db.php';
 session_start();
 $_SESSION['token'] ??= bin2hex(random_bytes(16)); // Schutz gegen fremde Formulare (CSRF)
 
-function h($wert): string { return htmlspecialchars((string) $wert); }
-function q(string $name): string { return '`' . str_replace('`', '``', $name) . '`'; }
-function spalten(string $tabelle): array { return db()->query('SHOW COLUMNS FROM ' . q($tabelle))->fetchAll(); }
+function h($wert): string
+{
+    return htmlspecialchars((string) $wert);
+}
+function q(string $name): string
+{
+    return '`' . str_replace('`', '``', $name) . '`';
+}
+function spalten(string $tabelle): array
+{
+    return db()->query('SHOW COLUMNS FROM ' . q($tabelle))->fetchAll();
+}
 
 // 1. Tabelle wählen (nur Namen, die wirklich existieren)
 $tabellen = db()->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
@@ -104,6 +113,7 @@ unset($_SESSION['meldung']);
 ?>
 <!DOCTYPE html>
 <html lang="de">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -111,125 +121,134 @@ unset($_SESSION['meldung']);
     <link rel="stylesheet" href="style.css">
     <script src="script.js" defer></script>
 </head>
+
 <body>
-<header>
-    <img src="media/Logo-REPLAY.webp" alt="RE:PLAY Logo" height="90">
-</header>
+    <header>
+        <img src="media/Logo-REPLAY.webp" alt="RE:PLAY Logo" height="90">
+    </header>
 
-<main>
-    <h1>Willkommen bei RE:PLAY!</h1>
-    <nav aria-label="Tabellen">
-        <?php foreach ($tabellen as $t): ?>
-            <a href="?tabelle=<?= urlencode($t) ?>" class="<?= $t === $tabelle ? 'aktiv' : '' ?>"><?= h($t) ?></a>
-        <?php endforeach; ?>
-    </nav>
-
-    <?php if ($meldung): ?><p class="meldung" role="status"><?= h($meldung) ?></p><?php endif; ?>
-
-    <h2><?= $bearbeiten ? 'Datensatz bearbeiten' : 'Neuer Datensatz' ?></h2>
-    <form method="post" class="formular">
-        <input type="hidden" name="token" value="<?= h($_SESSION['token']) ?>">
-        <input type="hidden" name="aktion" value="<?= $bearbeiten ? 'update' : 'insert' ?>">
-        <?php if ($bearbeiten) foreach ($primaer as $p): ?>
-            <input type="hidden" name="key[<?= h($p) ?>]" value="<?= h($bearbeiten[$p]) ?>">
-        <?php endforeach; ?>
-
-        <?php foreach ($spalten as $s):
-            if (str_contains($s['Extra'], 'auto_increment')) continue;
-            $feld = $s['Field'];
-            $typ = $s['Type'];
-            $wert = $bearbeiten[$feld] ?? '';
-            $pflicht = $s['Null'] === 'NO' && $s['Default'] === null ? 'required' : '';
-            $optionen = $auswahl[$feld] ?? null;
-            if (str_starts_with($typ, 'enum(')) {
-                $enum = str_getcsv(substr($typ, 5, -1), ',', "'", '');
-                $optionen = array_combine($enum, $enum);
-            }
-            $input = match (true) {
-                $typ === 'date' => 'date',
-                str_starts_with($typ, 'datetime'), str_starts_with($typ, 'timestamp') => 'datetime-local',
-                (bool) preg_match('/int|decimal|float|double/', $typ) => 'number',
-                default => 'text',
-            };
-        ?>
-            <label><?= h($feld) ?>
-                <?php if ($optionen !== null): ?>
-                    <select name="feld[<?= h($feld) ?>]" <?= $pflicht ?>>
-                        <option value="">Bitte wählen</option>
-                        <?php foreach ($optionen as $id => $text): ?>
-                            <option value="<?= h($id) ?>" <?= (string) $id === (string) $wert ? 'selected' : '' ?>><?= h($text) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                <?php elseif (str_contains($typ, 'text')): ?>
-                    <textarea name="feld[<?= h($feld) ?>]" <?= $pflicht ?>><?= h($wert) ?></textarea>
-                <?php else: ?>
-                    <input type="<?= $input ?>" <?= $input === 'number' ? 'step="any"' : '' ?>
-                           name="feld[<?= h($feld) ?>]" value="<?= h($wert) ?>" <?= $pflicht ?>>
-                <?php endif; ?>
-            </label>
-        <?php endforeach; ?>
-
-        <div class="aktionen">
-            <button class="haupt"><?= $bearbeiten ? 'Speichern' : 'Hinzufügen' ?></button>
-            <?php if ($bearbeiten): ?><a class="knopf" href="?tabelle=<?= urlencode($tabelle) ?>">Abbrechen</a><?php endif; ?>
-        </div>
-    </form>
-
-    <h2><?= h($tabelle) ?> (<?= count($zeilen) ?>)</h2>
-    <p><label>Suchen: <input type="search" id="suche"></label></p>
-    <div class="scroll">
-        <table>
-            <thead>
-                <tr>
-                    <?php foreach ($spalten as $s): ?><th scope="col"><?= h($s['Field']) ?></th><?php endforeach; ?>
-                    <th scope="col">Aktionen</th>
-                </tr>
-            </thead>
-            <tbody>
-            <?php foreach ($zeilen as $z):
-                $key = [];
-                foreach ($primaer as $p) $key[$p] = $z[$p];
-            ?>
-                <tr>
-                    <?php foreach ($spalten as $s): $feld = $s['Field']; $wert = $z[$feld]; ?>
-                        <td>
-                            <?php if ($wert && preg_match('/bild|image|foto/i', $feld) && !isset($auswahl[$feld])): ?>
-                                <img src="<?= h($wert) ?>" alt="Produktbild" loading="lazy">
-                            <?php else: ?>
-                                <?= h($z["join_$feld"] ?? $wert) ?>
-                            <?php endif; ?>
-                        </td>
-                    <?php endforeach; ?>
-                    <td>
-                        <?php if ($primaer): ?>
-                        <div class="aktionen">
-                            <a class="knopf" href="?<?= h(http_build_query(['tabelle' => $tabelle, 'key' => $key])) ?>">Bearbeiten</a>
-                            <form method="post" class="loesch-formular">
-                                <input type="hidden" name="token" value="<?= h($_SESSION['token']) ?>">
-                                <input type="hidden" name="aktion" value="delete">
-                                <?php foreach ($key as $p => $v): ?>
-                                    <input type="hidden" name="key[<?= h($p) ?>]" value="<?= h($v) ?>">
-                                <?php endforeach; ?>
-                                <button class="loeschen">Löschen</button>
-                            </form>
-                        </div>
-                        <?php endif; ?>
-                    </td>
-                </tr>
+    <main>
+        <h1>Willkommen bei RE:PLAY!</h1>
+        <nav aria-label="Tabellen">
+            <?php foreach ($tabellen as $t): ?>
+                <a href="?tabelle=<?= urlencode($t) ?>" class="<?= $t === $tabelle ? 'aktiv' : '' ?>"><?= h($t) ?></a>
             <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
+        </nav>
 
-    <details>
-        <summary>Verwendete SQL-Abfrage anzeigen</summary>
-        <pre><?= h($sql) ?></pre>
-    </details>
-</main>
+        <?php if ($meldung): ?><p class="meldung" role="status"><?= h($meldung) ?></p><?php endif; ?>
 
-<footer>
-    <p>Dezember 2026 | <span>RE:PLAY</span> – Secondhand Dekor &amp; Kleinmöbel |
-        M290 | Joia Bucher, Sarah Schmidig, Emmanuelle Hinni, Avery Dober</p>
-</footer>
+        <h2><?= $bearbeiten ? 'Datensatz bearbeiten' : 'Neuer Datensatz' ?></h2>
+        <form method="post" class="formular">
+            <input type="hidden" name="token" value="<?= h($_SESSION['token']) ?>">
+            <input type="hidden" name="aktion" value="<?= $bearbeiten ? 'update' : 'insert' ?>">
+            <?php if ($bearbeiten) foreach ($primaer as $p): ?>
+                <input type="hidden" name="key[<?= h($p) ?>]" value="<?= h($bearbeiten[$p]) ?>">
+            <?php endforeach; ?>
+
+            <?php foreach ($spalten as $s):
+                if (str_contains($s['Extra'], 'auto_increment')) continue;
+                $feld = $s['Field'];
+                $typ = $s['Type'];
+                $wert = $bearbeiten[$feld] ?? '';
+                $pflicht = $s['Null'] === 'NO' && $s['Default'] === null ? 'required' : '';
+                $optionen = $auswahl[$feld] ?? null;
+                if (str_starts_with($typ, 'enum(')) {
+                    $enum = str_getcsv(substr($typ, 5, -1), ',', "'", '');
+                    $optionen = array_combine($enum, $enum);
+                }
+                $input = match (true) {
+                    $typ === 'date' => 'date',
+                    str_starts_with($typ, 'datetime'), str_starts_with($typ, 'timestamp') => 'datetime-local',
+                    (bool) preg_match('/int|decimal|float|double/', $typ) => 'number',
+                    default => 'text',
+                };
+            ?>
+                <label><?= h($feld) ?>
+                    <?php if ($optionen !== null): ?>
+                        <select name="feld[<?= h($feld) ?>]" <?= $pflicht ?>>
+                            <option value="">Bitte wählen</option>
+                            <?php foreach ($optionen as $id => $text): ?>
+                                <option value="<?= h($id) ?>" <?= (string) $id === (string) $wert ? 'selected' : '' ?>><?= h($text) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php elseif (str_contains($typ, 'text')): ?>
+                        <textarea name="feld[<?= h($feld) ?>]" <?= $pflicht ?>><?= h($wert) ?></textarea>
+                    <?php else: ?>
+                        <input type="<?= $input ?>" <?= $input === 'number' ? 'step="any"' : '' ?>
+                            name="feld[<?= h($feld) ?>]" value="<?= h($wert) ?>" <?= $pflicht ?>>
+                    <?php endif; ?>
+                </label>
+            <?php endforeach; ?>
+
+            <div class="aktionen">
+                <button class="haupt"><?= $bearbeiten ? 'Speichern' : 'Hinzufügen' ?></button>
+                <?php if ($bearbeiten): ?><a class="knopf" href="?tabelle=<?= urlencode($tabelle) ?>">Abbrechen</a><?php endif; ?>
+            </div>
+        </form>
+
+        <h2><?= h($tabelle) ?> (<?= count($zeilen) ?>)</h2>
+        <p><label>Suchen: <input type="search" id="suche"></label></p>
+        <div class="scroll">
+            <?php
+            // Nur für die Anzeige: Bildspalte an den Anfang sortieren
+            $tabellenSpalten = $spalten;
+            usort($tabellenSpalten, fn($a, $b) =>
+            preg_match('/bild|image|foto/i', $b['Field']) <=> preg_match('/bild|image|foto/i', $a['Field']));
+            ?>
+            <table>
+                <thead>
+                    <tr>
+                        <?php foreach ($tabellenSpalten as $s): ?><th scope="col"><?= h($s['Field']) ?></th><?php endforeach; ?>
+                        <th scope="col">Aktionen</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($zeilen as $z):
+                        $key = [];
+                        foreach ($primaer as $p) $key[$p] = $z[$p];
+                    ?>
+                        <tr>
+                            <?php foreach ($spalten as $s): $feld = $s['Field'];
+                                $wert = $z[$feld]; ?>
+                                <td>
+                                    <?php if ($wert && preg_match('/bild|image|foto/i', $feld) && !isset($auswahl[$feld])): ?>
+                                        <img src="<?= h($wert) ?>" alt="Produktbild" loading="lazy">
+                                    <?php else: ?>
+                                        <?= h($z["join_$feld"] ?? $wert) ?>
+                                    <?php endif; ?>
+                                </td>
+                            <?php endforeach; ?>
+                            <td>
+                                <?php if ($primaer): ?>
+                                    <div class="aktionen">
+                                        <a class="knopf" href="?<?= h(http_build_query(['tabelle' => $tabelle, 'key' => $key])) ?>">Bearbeiten</a>
+                                        <form method="post" class="loesch-formular">
+                                            <input type="hidden" name="token" value="<?= h($_SESSION['token']) ?>">
+                                            <input type="hidden" name="aktion" value="delete">
+                                            <?php foreach ($key as $p => $v): ?>
+                                                <input type="hidden" name="key[<?= h($p) ?>]" value="<?= h($v) ?>">
+                                            <?php endforeach; ?>
+                                            <button class="loeschen">Löschen</button>
+                                        </form>
+                                    </div>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+
+        <details>
+            <summary>Verwendete SQL-Abfrage anzeigen</summary>
+            <pre><?= h($sql) ?></pre>
+        </details>
+    </main>
+
+    <footer>
+        <p>Dezember 2026 | <span>RE:PLAY</span> – Secondhand Dekor &amp; Kleinmöbel |
+            M290 | Joia Bucher, Sarah Schmidig, Emmanuelle Hinni, Avery Dober</p>
+    </footer>
 </body>
+
 </html>
