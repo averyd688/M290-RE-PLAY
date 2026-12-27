@@ -208,7 +208,7 @@ unset($_SESSION['meldung']);
                         foreach ($primaer as $p) $key[$p] = $z[$p];
                     ?>
                         <tr>
-                            <?php foreach ($spalten as $s): $feld = $s['Field'];
+                            <?php foreach ($tabellenSpalten as $s): $feld = $s['Field'];
                                 $wert = $z[$feld]; ?>
                                 <td>
                                     <?php if ($wert && preg_match('/bild|image|foto/i', $feld) && !isset($auswahl[$feld])): ?>
