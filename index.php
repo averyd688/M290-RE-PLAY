@@ -214,7 +214,7 @@ unset($_SESSION['meldung']);
                                     <?php if ($wert && preg_match('/bild|image|foto/i', $feld) && !isset($auswahl[$feld])): ?>
                                         <img src="<?= h($wert) ?>" alt="Produktbild" loading="lazy">
                                     <?php else: ?>
-                                        <?= h($z["join_$feld"] ?? $wert) ?>
+                                        <?= h(isset($z["join_$feld"]) ? "$wert – " . $z["join_$feld"] : $wert) ?>
                                     <?php endif; ?>
                                 </td>
                             <?php endforeach; ?>
