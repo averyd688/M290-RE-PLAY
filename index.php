@@ -86,7 +86,7 @@ $joins = '';
 $auswahl = []; // Dropdown-Werte für die Fremdschlüssel
 foreach ($fremd as $i => $f) {
     $ziel = array_column(spalten($f['REFERENCED_TABLE_NAME']), 'Field');
-    $namen = array_values(preg_grep('/name|titel|title|designation|bezeichnung/purchase_order_number/i', $ziel))
+    $namen = array_values(preg_grep('/name|titel|title|designation|bezeichnung|purchase_order_number/i', $ziel))
         ?: [$ziel[1] ?? $ziel[0]];
     $text = fn($alias) => "CONCAT_WS(' ', " . implode(', ', array_map(fn($n) => "$alias." . q($n), $namen)) . ')';
     $ref = q($f['REFERENCED_COLUMN_NAME']);
